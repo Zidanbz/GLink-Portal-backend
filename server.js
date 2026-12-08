@@ -1,3 +1,4 @@
+const { PEKERJAAN_DOCUMENT_NUMBER } = require('./pekerjaanDocument');
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -5,11 +6,13 @@ const multer = require('multer');
 const { singleAttachment } = require('./multipart');
 const store = require('./repositories');
 const attachments = require('./attachments');
-const { backendAccess } = require('./security');
+const { backendAccess, adminAccess } = require('./security');
+const { configRequest } = require('./appConfig');
 const { validateRequest } = require('./validation');
 const { generatePdfFromData, generateHtmlTemplate } = require('./pdfGenerator');
 const { generateDinasPdfFromData, generateDinasHtmlTemplate } = require('./pdfDinasGenerator');
 const { generateCutiPdfFromData, generateCutiHtmlTemplate } = require('./pdfCutiGenerator');
+const { generatePekerjaanPdfFromData, generatePekerjaanHtmlTemplate } = require('./pdfPekerjaanGenerator');
 const { previewDinasNumbers, issueDinas } = require('./dinasIssuance');
 require('dotenv').config();
 
@@ -38,7 +41,8 @@ app.use((req, res, next) => {
 app.use(cors({ origin: false, exposedHeaders: ['Content-Disposition', 'X-Nomor-Surat', 'X-Nomor-Nota'] }));
 app.use(express.json({ limit: process.env.VERCEL ? '4mb' : '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: process.env.VERCEL ? '4mb' : '50mb' }));
-app.use(validateRequest);
+// Configuration has a nested schema; the submission validator rejects nested objects.
+app.use((req, res, next) => req.path === '/api/config' ? next() : validateRequest(req, res, next));
 
 app.get('/uploads/:filename', async (req, res, next) => {
   try {
@@ -190,6 +194,7 @@ app.post('/api/generate-pdf', singleAttachment(upload), validateRequest, async (
 
     const nomor_surat = await generateNomorSurat();
     const surat_dokter_url = req.file ? await attachments.save(req.file) : null;
+    req.pendingAttachment = surat_dokter_url;
     let suratDokterBase64 = null;
     if (req.file && req.file.mimetype.startsWith('image/')) {
       try {
@@ -203,6 +208,31 @@ app.post('/api/generate-pdf', singleAttachment(upload), validateRequest, async (
 
     const finalTanggalSurat = tanggal_surat || new Date().toISOString().split('T')[0];
     const finalStatus = status_persetujuan || 'Menunggu Persetujuan';
+
+    const docData = {
+      nomor_surat,
+      nama,
+      id_karyawan: id_karyawan || null,
+      jabatan,
+      jenis_izin,
+      kategori_alasan,
+      alasan,
+      tanggal_mulai,
+      tanggal_selesai,
+      masuk_kembali_tanggal,
+      tanda_tangan_pemohon,
+      status_persetujuan: finalStatus,
+      tanggal_surat: finalTanggalSurat,
+      nama_atasan,
+      tanda_tangan_atasan,
+      nama_hrd: nama_hrd || 'HRD',
+      paraf_hrd,
+      alasan_atasan,
+      surat_dokter_url,
+      surat_dokter_base64: suratDokterBase64
+    };
+
+    const pdfBuffer = await generatePdfFromData(docData);
 
     const result = await store.insert('pengajuan_izin', ['nomor_surat', 'nama', 'id_karyawan', 'jabatan', 'jenis_izin', 'kategori_alasan', 'alasan', 'tanggal_mulai', 'tanggal_selesai', 'masuk_kembali_tanggal', 'surat_dokter_url', 'tanda_tangan_pemohon', 'status_persetujuan', 'tanggal_surat', 'nama_atasan', 'tanda_tangan_atasan', 'nama_hrd', 'paraf_hrd', 'alasan_atasan'],
       [
@@ -228,32 +258,7 @@ app.post('/api/generate-pdf', singleAttachment(upload), validateRequest, async (
       ]
     );
 
-    const docData = {
-      id: result.insertId,
-      nomor_surat,
-      nama,
-      id_karyawan: id_karyawan || null,
-      jabatan,
-      jenis_izin,
-      kategori_alasan,
-      alasan,
-      tanggal_mulai,
-      tanggal_selesai,
-      masuk_kembali_tanggal,
-      tanda_tangan_pemohon,
-      status_persetujuan: finalStatus,
-      tanggal_surat: finalTanggalSurat,
-      nama_atasan,
-      tanda_tangan_atasan,
-      nama_hrd: nama_hrd || 'HRD',
-      paraf_hrd,
-      alasan_atasan,
-      surat_dokter_url,
-      surat_dokter_base64: suratDokterBase64
-    };
-
-    const pdfBuffer = await generatePdfFromData(docData);
-
+    req.pendingAttachment = null;
     const safeName = (nama || 'karyawan').replace(/[^a-zA-Z0-9]/g, '_');
     const safeNomor = nomor_surat.replace(/[^a-zA-Z0-9]/g, '-');
     const filename = `Surat_Izin_${safeName}_${safeNomor}.pdf`;
@@ -265,6 +270,9 @@ app.post('/api/generate-pdf', singleAttachment(upload), validateRequest, async (
     res.setHeader('X-Submission-Id', result.insertId);
     res.send(Buffer.from(pdfBuffer));
   } catch (error) {
+    if (req.pendingAttachment) {
+      await attachments.remove(req.pendingAttachment).catch(() => console.error('Failed to clean up pending PDF attachment.'));
+    }
     console.error('Error generating PDF:', error);
     res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Operasi gagal. Silakan coba lagi.' });
   }
@@ -595,6 +603,99 @@ app.post('/api/pengajuan-cuti/preview-pdf', validateCutiRequest, async (req, res
   } catch (error) {
     console.error('Error previewing cuti PDF:', error);
     res.status(error.status || 500).send(error.status ? error.message : 'Gagal membuat preview PDF: Silakan coba lagi.');
+  }
+});
+
+// POST generate PDF for Surat Izin Pekerjaan
+app.post('/api/pengajuan-pekerjaan/generate-pdf', validateRequest, async (req, res) => {
+  try {
+    const data = req.body;
+    const pdfBuffer = await generatePekerjaanPdfFromData(data);
+    const safeJob = (data.pekerjaan || 'pekerjaan').slice(0, 30).replace(/[^a-zA-Z0-9]/g, '_');
+    const filename = `Surat_Izin_Pekerjaan_${safeJob}.pdf`;
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(Buffer.from(pdfBuffer));
+  } catch (error) {
+    console.error('Error generating pekerjaan PDF:', error);
+    res.status(error.status || 500).send(error.status ? error.message : 'Gagal membuat PDF: Silakan coba lagi.');
+  }
+});
+
+// POST preview PDF for Surat Izin Pekerjaan
+app.post('/api/pengajuan-pekerjaan/preview-pdf', validateRequest, async (req, res) => {
+  try {
+    const data = req.body;
+    const pdfBuffer = await generatePekerjaanPdfFromData(data);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="preview_izin_pekerjaan.pdf"');
+    res.send(Buffer.from(pdfBuffer));
+  } catch (error) {
+    console.error('Error previewing pekerjaan PDF:', error);
+    res.status(error.status || 500).send(error.status ? error.message : 'Gagal membuat preview PDF: Silakan coba lagi.');
+  }
+});
+
+// POST save pengajuan pekerjaan
+app.post('/api/pengajuan-pekerjaan', validateRequest, async (req, res) => {
+  try {
+    const data = { ...req.body, nomor_surat: PEKERJAAN_DOCUMENT_NUMBER };
+    const fields = [
+      'nomor_surat', 'nomor_rev', 'tanggal_surat', 'halaman',
+      'klasifikasi_pekerjaan', 'pekerjaan', 'lokasi',
+      'nama_koordinator_lap', 'telp_koordinator_lap',
+      'nama_pemohon', 'telp_pemohon',
+      'pengawas', 'telp_pengawas',
+      'petugas_hse', 'telp_petugas_hse', 'perusahaan_pemohon',
+      'teknisi_jumlah', 'teknisi_nama', 'driver_jumlah', 'driver_nama',
+      'perlengkapan_items', 'keselamatan_items', 'peralatan_keselamatan',
+      'pemohon_nama', 'pemohon_tanda_tangan',
+      'hse_nama', 'hse_jabatan', 'hse_tanda_tangan',
+      'field_operation_nama', 'field_operation_jabatan', 'field_operation_tanda_tangan',
+      'status'
+    ];
+    const values = fields.map(f => {
+      const v = data[f];
+      if (['klasifikasi_pekerjaan', 'perlengkapan_items', 'keselamatan_items', 'peralatan_keselamatan'].includes(f)) {
+        return typeof v === 'object' ? JSON.stringify(v) : (v || null);
+      }
+      return v !== undefined ? v : null;
+    });
+    const result = await store.insert('pengajuan_pekerjaan', fields, values);
+    res.json({ success: true, message: 'Surat Izin Pekerjaan berhasil disimpan.', id: result.insertId });
+  } catch (error) {
+    console.error('Error saving pengajuan pekerjaan:', error);
+    res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'Operasi gagal. Silakan coba lagi.' });
+  }
+});
+
+// GET app config
+app.get('/api/config', async (req, res) => {
+  try {
+    let config = null;
+    if (store && typeof store.getConfig === 'function') {
+      config = await store.getConfig();
+    }
+    res.json({ success: true, config });
+  } catch (error) {
+    console.error('Error fetching config:', error);
+    res.status(500).json({ success: false, message: 'Konfigurasi server gagal dimuat.' });
+  }
+});
+
+// POST app config
+app.post('/api/config', adminAccess, configRequest, async (req, res) => {
+  try {
+    const config = req.body;
+    if (!config || typeof config !== 'object') {
+      return res.status(400).json({ success: false, message: 'Payload konfigurasi tidak valid.' });
+    }
+    await store.saveConfig(config);
+    res.json({ success: true, message: 'Konfigurasi berhasil disimpan.', config });
+  } catch (error) {
+    console.error('Error saving config:', error);
+    res.status(500).json({ success: false, message: 'Gagal menyimpan konfigurasi ke server.' });
   }
 });
 

@@ -16,3 +16,18 @@ function backendAccess(req, res, next) {
   next();
 }
 module.exports = { backendAccess, sameSecret };
+
+function adminAccess(req, res, next) {
+  const username = process.env.ADMIN_USERNAME;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!username || !password || password.length < 8) return res.status(503).json({ success: false, message: 'Akun admin belum dikonfigurasi pada backend.' });
+  const authorization = req.get('authorization') || '';
+  let credentials = '';
+  if (/^Basic [A-Za-z0-9+/=]+$/i.test(authorization) && authorization.length < 4096) credentials = Buffer.from(authorization.slice(6), 'base64').toString('utf8');
+  const separator = credentials.indexOf(':');
+  const userMatches = sameSecret(credentials.slice(0, separator), username);
+  const passwordMatches = sameSecret(credentials.slice(separator + 1), password);
+  if (separator < 0 || !userMatches || !passwordMatches) return res.status(401).json({ success: false, message: 'Akses admin tidak diizinkan.' });
+  next();
+}
+module.exports.adminAccess = adminAccess;

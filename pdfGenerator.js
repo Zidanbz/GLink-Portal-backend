@@ -1,8 +1,7 @@
-const { safeTemplateData, securePage } = require('./pdfSafety');
+const { safeTemplateData, securePage, loadPdfContent } = require('./pdfSafety');
 const fs = require('fs');
 const path = require('path');
-const puppeteer = require('puppeteer-core');
-const { browserOptions } = require('./browserOptions');
+const { getBrowser } = require('./browserOptions');
 const dayjs = require('dayjs');
 require('dayjs/locale/id');
 
@@ -36,6 +35,7 @@ function generateHtmlTemplate(data) {
   const isSakit = data.jenis_izin === 'Izin Sakit';
   const lampiranJudul = isSakit ? 'LAMPIRAN: SURAT KETERANGAN DOKTER' : 'LAMPIRAN: SURAT KETERANGAN';
   const isUpah = data.jenis_izin === 'Izin tidak masuk kerja' || data.jenis_izin === 'Izin tidak masuk kerja dengan menerimah upah';
+  const customJenis = data.jenis_izin && !isSakit && !isUpah ? data.jenis_izin : '';
 
   const isApproved = data.status_persetujuan === 'Disetujui';
   const isPostponed = data.status_persetujuan === 'Ditangguhkan';
@@ -52,19 +52,30 @@ function generateHtmlTemplate(data) {
   const tanggalSuratFormatted = tanggalSuratObj.isValid() ? tanggalSuratObj.format('DD MMMM YYYY') : dayjs().format('DD MMMM YYYY');
 
   let suratDokterSrc = null;
+  let isDokterPdf = false;
   if (data.surat_dokter_base64) {
-    suratDokterSrc = data.surat_dokter_base64;
+    if (data.surat_dokter_base64.startsWith('data:application/pdf')) {
+      isDokterPdf = true;
+    } else {
+      suratDokterSrc = data.surat_dokter_base64;
+    }
   } else if (data.surat_dokter_url) {
-    if (data.surat_dokter_url.startsWith('data:')) {
+    if (data.surat_dokter_url.startsWith('data:application/pdf')) {
+      isDokterPdf = true;
+    } else if (data.surat_dokter_url.startsWith('data:')) {
       suratDokterSrc = data.surat_dokter_url;
     } else {
       const filename = path.basename(data.surat_dokter_url);
-      const localUploadPath = path.join(__dirname, 'uploads', filename);
-      if (fs.existsSync(localUploadPath)) {
-        const ext = path.extname(filename).toLowerCase().replace('.', '');
-        const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-        const fileData = fs.readFileSync(localUploadPath).toString('base64');
-        suratDokterSrc = `data:${mime};base64,${fileData}`;
+      const ext = path.extname(filename).toLowerCase().replace('.', '');
+      if (ext === 'pdf') {
+        isDokterPdf = true;
+      } else {
+        const localUploadPath = path.join(__dirname, 'uploads', filename);
+        if (fs.existsSync(localUploadPath)) {
+          const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+          const fileData = fs.readFileSync(localUploadPath).toString('base64');
+          suratDokterSrc = `data:${mime};base64,${fileData}`;
+        }
       }
     }
   }
@@ -388,6 +399,7 @@ function generateHtmlTemplate(data) {
               <span class="checkbox-box">${isUpah ? '✓' : ''}</span>
               <span class="checkbox-label">Izin tidak masuk kerja</span>
             </div>
+            ${customJenis ? `<div class="checkbox-row"><span class="checkbox-box">✓</span><span class="checkbox-label">${customJenis}</span></div>` : ''}
           </td>
         </tr>
         <tr>
@@ -497,7 +509,7 @@ function generateHtmlTemplate(data) {
     </div>
   </div>
 
-  ${suratDokterSrc ? `
+  ${(suratDokterSrc || isDokterPdf) ? `
   <!-- Page 2: Lampiran Surat Keterangan Dokter -->
   <div class="page-container page-break">
     <div class="content-area">
@@ -528,7 +540,13 @@ function generateHtmlTemplate(data) {
         </table>
       </div>
       <div class="lampiran-frame">
-        <img src="${suratDokterSrc}" alt="Lampiran Surat Dokter" class="lampiran-img">
+        ${suratDokterSrc
+          ? `<img src="${suratDokterSrc}" alt="Lampiran Surat Dokter" class="lampiran-img">`
+          : `<div style="text-align: center; padding: 60px 20px; color: #475569; font-family: sans-serif;">
+              <p style="font-weight: bold; font-size: 12pt; margin-bottom: 8px;">Lampiran Dokumen PDF</p>
+              <p style="font-size: 10pt; color: #64748b;">Dokumen lampiran tersimpan dalam format PDF asli pada sistem.</p>
+            </div>`
+        }
       </div>
     </div>
     <div class="footer-banner">
@@ -542,12 +560,12 @@ function generateHtmlTemplate(data) {
 
 async function generatePdfFromData(data) {
   const htmlContent = generateHtmlTemplate(data);
-  const browser = await puppeteer.launch(await browserOptions());
+  const browser = await getBrowser();
+  const page = await browser.newPage();
 
   try {
-    const page = await browser.newPage();
     await securePage(page);
-    await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+    await loadPdfContent(page, htmlContent);
     const pdfBuffer = await page.pdf({
       format: 'Letter',
       printBackground: true,
@@ -560,7 +578,7 @@ async function generatePdfFromData(data) {
     });
     return pdfBuffer;
   } finally {
-    await browser.close();
+    await page.close();
   }
 }
 

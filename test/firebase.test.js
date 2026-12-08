@@ -35,10 +35,11 @@ test('Firestore emulator: API, transaksi paralel, rollback PDF dan pagination', 
   try {
     for (const name of ['pengajuan_izin', 'pengajuan_dinas', 'pengajuan_cuti', '_counters']) await db.recursiveDelete(db.collection(name));
     const initial = await store.previewDinasNumbers();
-    assert.match(initial.nomor_surat, /^STD\/0071\//);
+    assert.match(initial.nomor_surat, /^STD\/0082\//);
     const issued = await Promise.all(Array.from({ length: 4 }, () => store.issueDinas({ penerima_tugas_nama: 'Test' }, async () => Buffer.from('%PDF-test'))));
     assert.deepEqual(issued.map(item => item.id).sort(), [1, 2, 3, 4]);
-    assert.deepEqual(issued.map(item => Number(item.data.nomor_surat.split('/')[1])).sort(), [71, 72, 73, 74]);
+    assert.deepEqual(issued.map(item => Number(item.data.nomor_surat.split('/')[1])).sort(), [82, 83, 84, 85]);
+    assert.deepEqual(issued.map(item => Number(item.data.nomor_nota.split('/')[0])).sort((a, b) => a - b), [140, 141, 142, 143]);
     const beforeFailure = await store.previewDinasNumbers();
     await assert.rejects(store.issueDinas({}, async () => { throw new Error('PDF gagal'); }), /PDF gagal/);
     assert.deepEqual(await store.previewDinasNumbers(), beforeFailure);

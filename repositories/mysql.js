@@ -1,5 +1,5 @@
 const pool = require('../db');
-const tables = new Set(['pengajuan_izin', 'pengajuan_cuti', 'pengajuan_dinas']);
+const tables = new Set(['pengajuan_izin', 'pengajuan_cuti', 'pengajuan_dinas', 'pengajuan_pekerjaan']);
 function tableName(table) {
   if (!tables.has(table)) throw new Error('Tabel tidak didukung.');
   return table;
@@ -49,5 +49,25 @@ module.exports = {
       SUM(status_persetujuan = 'Ditangguhkan') AS ditangguhkan,
       SUM(status_persetujuan = 'Ditolak') AS ditolak FROM pengajuan_izin`);
     return stats;
+  },
+  async getConfig() {
+    const fs = require('node:fs/promises');
+    const path = require('node:path');
+    const dir = process.env.CONFIG_DIR || path.join(__dirname, '../data');
+    try { return JSON.parse(await fs.readFile(path.join(dir, 'app_config.json'), 'utf8')); }
+    catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  },
+  async saveConfig(config) {
+    const fs = require('node:fs/promises');
+    const path = require('node:path');
+    const { randomUUID } = require('node:crypto');
+    const dir = process.env.CONFIG_DIR || path.join(__dirname, '../data');
+    await fs.mkdir(dir, { recursive: true });
+    const temporary = path.join(dir, `.app_config-${randomUUID()}.tmp`);
+    try {
+      await fs.writeFile(temporary, JSON.stringify(config, null, 2), { mode: 0o600, flag: 'wx' });
+      await fs.rename(temporary, path.join(dir, 'app_config.json'));
+    } finally { await fs.rm(temporary, { force: true }); }
+    return config;
   },
 };

@@ -1,4 +1,6 @@
 const LOCK_NAME = 'globallink:dinas:issuance';
+const FIRST_STD_SEQUENCE = 82;
+const FIRST_NOTA_SEQUENCE = 140;
 
 function issuanceDate(now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
@@ -27,8 +29,8 @@ function formatDinasNumbers(surat, nota, now = new Date()) {
   const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][Number(month) - 1];
   return {
     tanggal_surat,
-    nomor_surat: `STD/${String(surat + 1).padStart(4, '0')}/GL/${roman}/${year}`,
-    nomor_nota: `${String(nota + 1).padStart(3, '0')}/GL-HRGA/PJN/${roman}/${year}`
+    nomor_surat: `STD/${String(Math.max(surat + 1, FIRST_STD_SEQUENCE)).padStart(4, '0')}/GL/${roman}/${year}`,
+    nomor_nota: `${String(Math.max(nota + 1, FIRST_NOTA_SEQUENCE)).padStart(3, '0')}/GL-HRGA/PJN/${roman}/${year}`
   };
 }
 

@@ -1,6 +1,6 @@
 const { firestore } = require('../firebase/admin');
 const { issuanceDate, formatDinasNumbers } = require('../dinasIssuance');
-const collections = new Set(['pengajuan_izin', 'pengajuan_cuti', 'pengajuan_dinas']);
+const collections = new Set(['pengajuan_izin', 'pengajuan_cuti', 'pengajuan_dinas', 'pengajuan_pekerjaan']);
 
 function collection(db, name) {
   if (!collections.has(name)) throw new Error('Collection tidak didukung.');
@@ -111,6 +111,14 @@ function createFirestoreRepository(getDb = firestore) {
         if (result) return result;
       }
       const error = new Error('Penerbitan sedang sibuk. Silakan coba lagi.'); error.status = 409; throw error;
+    },
+    async getConfig() {
+      const doc = await getDb().collection('settings').doc('app_config').get();
+      return doc.exists ? doc.data() : null;
+    },
+    async saveConfig(config) {
+      await getDb().collection('settings').doc('app_config').set(config);
+      return config;
     },
   };
 }

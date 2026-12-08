@@ -1,5 +1,6 @@
 const statuses = new Set(['Menunggu Persetujuan', 'Disetujui', 'Ditangguhkan', 'Ditolak']);
-const jsonArrays = new Set(['anggaran_items', 'itinerary_items']);
+const jsonArrays = new Set(['anggaran_items', 'itinerary_items', 'perlengkapan_items', 'keselamatan_items']);
+const jsonObjects = new Set(['klasifikasi_pekerjaan', 'peralatan_keselamatan']);
 function validateRequest(req, res, next) {
   if (!req.body) return next(); // Multipart is validated after multer.
   try {
@@ -8,9 +9,17 @@ function validateRequest(req, res, next) {
       if (value === null || value === '') continue;
       if (jsonArrays.has(key)) {
         let rows;
-        try { rows = typeof value === 'string' ? JSON.parse(value) : value; } catch { throw new Error('Rincian dinas tidak valid.'); }
-        if (!Array.isArray(rows) || rows.length > 300 || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row) || Object.values(row).some(item => typeof item !== 'string' && typeof item !== 'number' && item !== null))) {
-          throw new Error('Rincian dinas harus berupa array object, maksimal 300 baris.');
+        try { rows = typeof value === 'string' ? JSON.parse(value) : value; } catch { throw new Error(`Rincian ${key} tidak valid.`); }
+        if (!Array.isArray(rows) || rows.length > 300 || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row) || Object.values(row).some(item => typeof item !== 'string' && typeof item !== 'number' && typeof item !== 'boolean' && item !== null))) {
+          throw new Error(`Rincian ${key} harus berupa array object, maksimal 300 baris.`);
+        }
+        continue;
+      }
+      if (jsonObjects.has(key)) {
+        let obj;
+        try { obj = typeof value === 'string' ? JSON.parse(value) : value; } catch { throw new Error(`Format ${key} tidak valid.`); }
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+          throw new Error(`Format ${key} harus berupa object.`);
         }
         continue;
       }

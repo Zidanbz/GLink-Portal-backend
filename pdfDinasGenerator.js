@@ -1,8 +1,7 @@
-const { safeTemplateData, securePage } = require('./pdfSafety');
+const { safeTemplateData, securePage, loadPdfContent } = require('./pdfSafety');
 const fs = require('fs');
 const path = require('path');
-const puppeteer = require('puppeteer-core');
-const { browserOptions } = require('./browserOptions');
+const { getBrowser } = require('./browserOptions');
 const dayjs = require('dayjs');
 require('dayjs/locale/id');
 
@@ -577,12 +576,12 @@ function generateDinasHtmlTemplate(data) {
 
 async function generateDinasPdfFromData(data) {
   const htmlContent = generateDinasHtmlTemplate(data);
-  const browser = await puppeteer.launch(await browserOptions());
+  const browser = await getBrowser();
+  const page = await browser.newPage();
 
   try {
-    const page = await browser.newPage();
     await securePage(page);
-    await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+    await loadPdfContent(page, htmlContent);
     const pdfBuffer = await page.pdf({
       format: 'A4',
       printBackground: true,
@@ -595,7 +594,7 @@ async function generateDinasPdfFromData(data) {
     });
     return pdfBuffer;
   } finally {
-    await browser.close();
+    await page.close();
   }
 }
 

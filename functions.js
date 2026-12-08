@@ -2,6 +2,8 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret, defineString } = require('firebase-functions/params');
 
 const backendSecret = defineSecret('BACKEND_API_SECRET');
+const adminUsername = defineSecret('ADMIN_USERNAME');
+const adminPassword = defineSecret('ADMIN_PASSWORD');
 const storageBucket = defineString('GLINK_STORAGE_BUCKET', {
   default: 'approval-9134e.firebasestorage.app',
   description: 'Nama bucket aplikasi tanpa gs://.',
@@ -18,7 +20,7 @@ exports.api = onRequest({
   timeoutSeconds: 60,
   invoker: 'public', // Application middleware verifies the server-to-server secret.
   cors: false,
-  secrets: [backendSecret],
+  secrets: [backendSecret, adminUsername, adminPassword],
 }, (req, res) => {
   // Only this entrypoint selects Firebase. The old node server.js keeps MySQL.
   process.env.DATA_PROVIDER = 'firebase';

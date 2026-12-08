@@ -3,11 +3,11 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const target = path.join(root, '.firebase-functions');
 const files = [
-  'functions.js', 'server.js', 'attachments.js', 'security.js', 'validation.js',
+  'functions.js', 'server.js', 'appConfig.js', 'configSchema.json', 'attachments.js', 'security.js', 'validation.js',
   'multipart.js', 'pdfSafety.js', 'browserOptions.js', 'dinasIssuance.js',
-  'pdfGenerator.js', 'pdfCutiGenerator.js', 'pdfDinasGenerator.js',
+  'pdfGenerator.js', 'pdfCutiGenerator.js', 'pdfDinasGenerator.js', 'pdfPekerjaanGenerator.js', 'pekerjaanDocument.js',
   'repositories/index.js', 'repositories/firestore.js', 'firebase/admin.js',
-  'assets/header.png', 'assets/footer.png', 'assets/header_new.png', 'assets/footer_new.png',
+  'assets/header.png', 'assets/footer.png', 'assets/header_new.png', 'assets/footer_new.png', 'assets/k3_logo.png',
 ];
 // Rebuild an allowlisted source directory: no MySQL .env, uploads, private keys,
 // db.js, deployment scripts, or unrelated files enter the Firebase source bundle.

@@ -14,3 +14,6 @@ ui-debug*.log
 *firebase-adminsdk*.json
 
 .firebase-functions/
+
+# Runtime application settings (use CONFIG_DIR outside release directory).
+data/

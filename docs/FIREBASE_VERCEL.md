@@ -2,7 +2,7 @@
 
 Arsitektur: browser → Next.js di Vercel → Express di Firebase Functions generasi 2 → Firestore / Storage privat. Backend **tidak perlu di-deploy ke Vercel**.
 
-MySQL lama, data, lampiran, dan service server lama tetap dipertahankan. `node server.js` masih memakai MySQL secara default. Hanya entrypoint `functions.js` yang memilih Firestore. Tidak ada migrasi atau sinkronisasi otomatis. Gunakan satu deployment untuk menerbitkan dokumen resmi agar nomor dari dua database tidak bertabrakan. Firebase baru dimulai dengan data kosong dan nomor dinas 0071/071.
+MySQL lama, data, lampiran, dan service server lama tetap dipertahankan. `node server.js` masih memakai MySQL secara default. Hanya entrypoint `functions.js` yang memilih Firestore. Tidak ada migrasi atau sinkronisasi otomatis. Gunakan satu deployment untuk menerbitkan dokumen resmi agar nomor dari dua database tidak bertabrakan. Firebase baru dimulai dengan data kosong dan nomor dinas STD 0082 dan nota 140.
 
 Backend awal sudah di-deploy dan diuji: health terproteksi, pembacaan Firestore, dan preview PDF. URL aktif: `https://asia-southeast1-approval-9134e.cloudfunctions.net/api`. Artifact Registry memiliki cleanup policy untuk image yang lebih lama dari 7 hari. Pengujian cloud tidak membuat pengajuan atau mengambil nomor surat resmi.
 
@@ -79,16 +79,16 @@ Push perubahan backend dan frontend ke repository masing-masing. Import **reposi
 | --- | --- |
 | `BACKEND_URL` | URL lengkap function dari output deploy, termasuk `/api` jika ada |
 | `BACKEND_API_SECRET` | Sama persis dengan secret di Firebase |
-| `APP_ACCESS_USER` | Username gerbang akses, tanpa `:` |
-| `APP_ACCESS_PASSWORD` | Password acak minimal 16 karakter |
 
 Jangan gunakan prefix `NEXT_PUBLIC_`. Tidak perlu `FIREBASE_PRIVATE_KEY`, `FIREBASE_CLIENT_EMAIL`, atau `DB_*` di Vercel. Redeploy frontend setelah environment berubah.
 
-Gerbang username/password ini untuk akses bersama saat uji coba terbatas. Semua pemegang akses mempunyai kemampuan API yang sama, termasuk perubahan approval dan penghapusan. Sebelum dipakai dengan hak akses berbeda antara karyawan/atasan/HR, tambahkan akun dan pemeriksaan peran. Atur rate limit sesuai kebutuhan pada gateway/platform.
+Formulir frontend dibuka tanpa login. Hapus environment `APP_ACCESS_USER` dan `APP_ACCESS_PASSWORD` lama dari Vercel; keduanya tidak dipakai lagi. Gateway frontend hanya meneruskan operasi pembuatan/preview formulir dan nomor dinas berikutnya. Riwayat/list/detail data, lampiran tersimpan, perubahan approval dan penghapusan ditolak dengan 403. Akses langsung ke Firebase Function tetap membutuhkan secret server.
+
+Siapa pun yang mengetahui URL dapat mengirim pengajuan atau memakai generator PDF. Atur rate limit di Vercel Firewall untuk mencegah spam/biaya berlebih. Approval operasional dan akses riwayat perlu mekanisme otorisasi terpisah jika nantinya digunakan.
 
 ## 5. Verifikasi deployment
 
-1. Pastikan frontend meminta login dan backend tanpa secret menolak akses.
+1. Pastikan frontend terbuka tanpa prompt login, API riwayat melalui frontend ditolak, dan backend langsung tanpa secret menolak akses.
 2. Buat pengajuan menggunakan data uji; cek collection Firestore dan unduh PDF izin, dinas, cuti.
 3. Upload lampiran maksimal **2 MB**, unduh ulang melalui aplikasi, dan pastikan akses Storage langsung tanpa otorisasi ditolak.
 4. Periksa log Functions untuk cold start Chromium, memory, dan izin service account. Chromium serverless dijalankan pada cloud; emulator lokal memakai Chrome lokal.
@@ -130,3 +130,10 @@ GLINK_TEST_FIREBASE=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_STORAGE_EM
 - https://firebase.google.com/docs/functions/config-env
 - https://firebase.google.com/docs/admin/setup
 - https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024
+
+
+## Perbaikan render lampiran
+
+Renderer menunggu DOM, font, dan decode gambar secara eksplisit, bukan `networkidle0`, yang terbukti timeout saat dokumen izin memakai lampiran besar pada Chromium cloud. Dokumen tersimpan dengan lampiran sekitar 1,7 MB sudah berhasil diuji ulang di Firebase tanpa membuat pengajuan baru.
+
+Pada `/api/generate-pdf`, PDF diselesaikan sebelum pengajuan disimpan. Lampiran baru dibersihkan jika render atau penyimpanan gagal. Nomor izin yang sudah dipesan masih dapat terlewati ketika proses gagal; tidak dipakai ulang. Kegagalan unduh setelah penyimpanan berhasil tetap mungkin terjadi jika jaringan terputus, jadi hindari submit berulang tanpa memeriksa hasil sebelumnya.

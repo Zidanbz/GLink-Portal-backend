@@ -1,8 +1,7 @@
-const { safeTemplateData, securePage } = require('./pdfSafety');
+const { safeTemplateData, securePage, loadPdfContent } = require('./pdfSafety');
 const fs = require('fs');
 const path = require('path');
-const puppeteer = require('puppeteer-core');
-const { browserOptions } = require('./browserOptions');
+const { getBrowser } = require('./browserOptions');
 const dayjs = require('dayjs');
 require('dayjs/locale/id');
 
@@ -35,7 +34,7 @@ function generateCutiHtmlTemplate(data) {
   data = safeTemplateData(data);
   const isCutiTahunan = !data.jenis_cuti || data.jenis_cuti === 'Cuti Tahunan';
   const isCutiMelahirkan = data.jenis_cuti === 'Cuti Melahirkan';
-  const isCutiLainnya = data.jenis_cuti === 'Cuti Lainnya';
+  const customJenis = data.jenis_cuti && !isCutiTahunan && !isCutiMelahirkan ? data.jenis_cuti : '';
 
   const isApproved = data.status_persetujuan === 'Disetujui';
   const isPostponed = data.status_persetujuan === 'Ditangguhkan';
@@ -336,6 +335,7 @@ function generateCutiHtmlTemplate(data) {
                 <span class="box">${isCutiMelahirkan ? '✓' : ''}</span>
                 <span>CUTI MELAHIRKAN</span>
               </div>
+              ${customJenis ? `<div class="checkbox-item"><span class="box">✓</span><span>${customJenis}</span></div>` : ''}
             </div>
           </td>
         </tr>
@@ -532,12 +532,12 @@ function generateCutiHtmlTemplate(data) {
 
 async function generateCutiPdfFromData(data) {
   const htmlContent = generateCutiHtmlTemplate(data);
-  const browser = await puppeteer.launch(await browserOptions());
+  const browser = await getBrowser();
+  const page = await browser.newPage();
 
   try {
-    const page = await browser.newPage();
     await securePage(page);
-    await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+    await loadPdfContent(page, htmlContent);
     const pdfBuffer = await page.pdf({
       format: 'A4',
       printBackground: true,
@@ -550,7 +550,7 @@ async function generateCutiPdfFromData(data) {
     });
     return pdfBuffer;
   } finally {
-    await browser.close();
+    await page.close();
   }
 }
 

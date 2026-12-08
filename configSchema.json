@@ -1,0 +1,161 @@
+{
+  "labels": {
+    "izin": {
+      "nama": "string",
+      "id_karyawan": "string",
+      "jabatan": "string",
+      "ketentuan_izin_karyawan": "string",
+      "alasan": "string",
+      "deskripsi_alasan_lengkap": "string",
+      "tanggal_mulai": "string",
+      "tanggal_selesai": "string",
+      "masuk_kembali": "string",
+      "format_pdf_jpg_png_maksimal_2mb": "string"
+    },
+    "cuti": {
+      "nama_lengkap_pemohon": "string",
+      "id_karyawan": "string",
+      "jabatan_pemohon": "string",
+      "atasan_langsung_penyetuju": "string",
+      "jabatan_atasan": "string",
+      "pilih_kategori_jenis_cuti": "string",
+      "alasan_pengajuan_cuti": "string",
+      "tanggal_mulai_cuti": "string",
+      "tanggal_selesai_cuti": "string",
+      "masuk_kembali_tanggal": "string",
+      "nama_rekan_kerja_penerima_amanah": "string",
+      "jabatan_rekan_kerja_penerima_amanah": "string"
+    },
+    "dinas": {
+      "nomor_surat_tugas_std": "string",
+      "nomor_nota_anggaran_dinas": "string",
+      "tanggal_surat_dibuat": "string",
+      "jabatan_pemberi_tugas": "string",
+      "otomatis_terisi": "string",
+      "id_karyawan": "string",
+      "jabatan": "string",
+      "kota_lokasi_tujuan": "string",
+      "tanggal_selesai_dinas": "string",
+      "preview_surat_tugas_dinas_resmi": "string"
+    },
+    "pekerjaan": {
+      "informasi_dokumen": "string",
+      "no_dokumen": "string",
+      "no_revisi": "string",
+      "tanggal_surat": "string",
+      "halaman": "string",
+      "deskripsi_pekerjaan": "string",
+      "lokasi_pekerjaan": "string",
+      "koordinator_lapangan": "string",
+      "telp_koordinator_lap": "string",
+      "nama_pemohon_pic": "string",
+      "telp_pemohon": "string",
+      "nama_pengawas": "string",
+      "telp_pengawas": "string",
+      "petugas_hse": "string",
+      "telp_petugas_hse": "string",
+      "perusahaan_pemohon": "string",
+      "jumlah_teknisi": "string",
+      "nama_nama_teknisi": "string",
+      "jumlah_driver": "string",
+      "nama_driver": "string",
+      "lainnya": "string"
+    }
+  },
+  "headers": {
+    "portal_title": "string",
+    "portal_subtitle": "string",
+    "izin": {
+      "document_title": "string",
+      "section_karyawan": "string",
+      "section_detail": "string",
+      "section_periode": "string",
+      "section_atasan": "string",
+      "section_lampiran": "string",
+      "section_ttd": "string"
+    },
+    "cuti": {
+      "document_title": "string",
+      "section_karyawan": "string",
+      "section_kategori": "string",
+      "section_periode": "string",
+      "section_atasan": "string",
+      "section_ttd": "string"
+    },
+    "dinas": {
+      "document_title": "string",
+      "section_penerima": "string",
+      "section_detail": "string",
+      "section_jadwal": "string",
+      "section_pemberi": "string",
+      "section_anggaran": "string",
+      "section_itinerary": "string",
+      "section_ttd": "string"
+    },
+    "pekerjaan": {
+      "document_title": "string",
+      "no_dok": "string",
+      "no_rev": "string",
+      "section_a": "string",
+      "section_b": "string",
+      "section_c": "string",
+      "section_d": "string",
+      "section_e": "string",
+      "section_f": "string"
+    }
+  },
+  "dropdowns": {
+    "daftar_atasan": [
+      {
+        "nama": "string",
+        "jabatan": "string"
+      }
+    ],
+    "jenis_izin": [
+      "string"
+    ],
+    "jenis_cuti": [
+      {
+        "key": "string",
+        "desc": "string"
+      }
+    ],
+    "jsa_presets": [
+      {
+        "label": "string",
+        "aktivitas": "string",
+        "potensi_bahaya": "string",
+        "langkah_aman": "string"
+      }
+    ],
+    "k3_officers": {
+      "nama_koordinator_lap": "string",
+      "telp_koordinator_lap": "string",
+      "pengawas": "string",
+      "telp_pengawas": "string",
+      "petugas_hse": "string",
+      "telp_petugas_hse": "string",
+      "perusahaan_pemohon": "string"
+    },
+    "k3_personnel": {
+      "koordinator": [
+        {
+          "nama": "string",
+          "telepon": "string"
+        }
+      ],
+      "pengawas": [
+        {
+          "nama": "string",
+          "telepon": "string"
+        }
+      ],
+      "hse": [
+        {
+          "nama": "string",
+          "telepon": "string"
+        }
+      ]
+    }
+  }
+}
